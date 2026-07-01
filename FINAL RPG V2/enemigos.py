@@ -39,3 +39,13 @@ class DuendeAsesino(EnemigoBase):
             return 0
         # Si no esquiva, se comporta como un personaje común
         return super().recibir_daño(cantidad)
+
+class Troll(EnemigoBase):
+    def __init__(self, nombre):
+        super().__init__(nombre, 100, Arma("Maza", 10, 20))
+
+    def recibir_daño(self, cantidad):
+        # El troll tiene una resistencia del 20% al daño
+        resistencia = 0.2
+        cantidad_reducida = int(cantidad * (1 - resistencia))
+        return super().recibir_daño(cantidad_reducida)

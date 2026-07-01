@@ -23,7 +23,7 @@ from tkinter import messagebox
 from personaje import Personaje
 from arma import Arma
 from armadura import Armadura
-from enemigos import OrcoTanque, DuendeAsesino
+from enemigos import OrcoTanque, DuendeAsesino, Troll
 
 
 class RpgApp:
@@ -45,44 +45,45 @@ class RpgApp:
         self.heroe = Personaje(
             "Arturo",
             120,
-            Arma("Espada Larga", 200, 300),
+            Arma("Espada Larga", 20, 300),
             Armadura("Cota de Malla", 100),
         )
         self.monstruo = self._crear_enemigo_aleatorio()
 
         # Estado de la partida
-        self.hordas_superadas = 9
+        self.hordas_superadas = 1
         self.juego_terminado = False
         self.animando = False  # evita clicks mientras se anima un turno
         self.tienda_abierta = False
+        self.intro_frame = None
+
+        # ---------- Construir la interfaz ----------
+        # self._construir_interfaz()
+        # self.actualizar_graficos()
+        # self.log_escribir(f"⚔️ ¡Comienza la batalla contra {self.monstruo.nombre}!")
 
         # ---------- Introducción inicial ----------
-        self.ventana.withdraw()
-        #self._mostrar_intro_historia()
+        self._mostrar_intro_historia()
 
     def _mostrar_intro_historia(self):
-        """Muestra una ventana inicial con la historia del personaje."""
-        ventana_intro = tk.Toplevel(self.ventana)
-        ventana_intro.title("Prólogo")
-        ventana_intro.geometry("460x280")
-        ventana_intro.configure(bg="#2b2b2b")
-        ventana_intro.transient(self.ventana)
-        ventana_intro.grab_set()
-        ventana_intro.protocol(
-            "WM_DELETE_WINDOW",
-            lambda: [ventana_intro.destroy(), self.ventana.destroy()],
-        )
+        """Muestra la historia inicial sobre la ventana principal."""
+        self.intro_frame = tk.Frame(self.ventana, bg="#2b2b2b")
+        self.intro_frame.pack(expand=True, fill="both")
+
+        # Contenedor centrado
+        contenido = tk.Frame(self.intro_frame, bg="#2b2b2b")
+        contenido.place(relx=0.5, rely=0.5, anchor="center")
 
         tk.Label(
-            ventana_intro,
+            contenido,
             text="🏛️ Arena de los Muertos",
             font=("Arial", 18, "bold"),
             fg="#ffd54f",
             bg="#2b2b2b",
-        ).pack(pady=(18, 8))
+        ).pack(pady=(0, 18))
 
         tk.Label(
-            ventana_intro,
+            contenido,
             text=(
                 "Eres Arturo, un gladiador condenado a combatir en una arena de duelo.\n"
                 "Cada ronda te enfrenta a un monstruo terrible, y solo la victoria continua "
@@ -94,20 +95,21 @@ class RpgApp:
             bg="#2b2b2b",
             justify="center",
             wraplength=420,
-        ).pack(pady=8)
+        ).pack(pady=(0, 28))
 
         tk.Button(
-            ventana_intro,
+            contenido,
             text="⚔️ Comenzar la aventura",
             font=("Arial", 11, "bold"),
             bg="#00adb5",
             fg="white",
-            command=lambda: self._iniciar_juego_desde_intro(ventana_intro),
-        ).pack(pady=14)
+            command=self._iniciar_juego_desde_intro,
+        ).pack()
 
-    def _iniciar_juego_desde_intro(self, ventana_intro):
-        ventana_intro.destroy()
-        self.ventana.deiconify()
+    def _iniciar_juego_desde_intro(self):
+        if self.intro_frame is not None:
+            self.intro_frame.destroy()
+            self.intro_frame = None
         self._construir_interfaz()
         self.actualizar_graficos()
         self.log_escribir(f"⚔️ ¡Comienza la batalla contra {self.monstruo.nombre}!")
@@ -168,7 +170,7 @@ class RpgApp:
 
         # Contador de hordas
         self.lbl_hordas = tk.Label(
-            self.ventana, text="Hordas superadas: 0",
+            self.ventana, text="Ronda: 0",
             font=("Arial", 10), fg="#eeeeee", bg="#222831"
         )
         self.lbl_hordas.pack(pady=2)
@@ -241,11 +243,14 @@ class RpgApp:
         # Avatar del enemigo según su tipo (polimorfismo visual)
         if isinstance(self.monstruo, OrcoTanque):
             self.lbl_avatar_enemigo.config(text="👹")
-        else:
+        elif isinstance(self.monstruo, DuendeAsesino):
             self.lbl_avatar_enemigo.config(text="🧝")
+        elif isinstance(self.monstruo, Troll):
+            self.lbl_avatar_enemigo.config(text="🚬🗿")
 
-        # Hordas
-        self.lbl_hordas.config(text=f"Hordas superadas: {self.hordas_superadas}")
+
+        # Ronda
+        self.lbl_hordas.config(text=f"Ronda: {self.hordas_superadas}")
         self.lbl_monedas.config(text=f"Monedas: {self.heroe.obtener_monedas()}")
 
         # Botón de pociones: si no quedan, se desactiva (Fase 1 Avanzado)
@@ -624,7 +629,7 @@ class RpgApp:
         self.log_escribir("🔁 Presiona REINTENTAR para volver a jugar.")
         messagebox.showinfo(
             "Derrota",
-            f"Has sido derrotado.\nHordas superadas: {self.hordas_superadas}"
+            f"Has sido derrotado.\nRondas superadas: {self.hordas_superadas}"
         )
 
     def reiniciar_partida(self):
@@ -736,11 +741,13 @@ class RpgApp:
 
     def _crear_enemigo_aleatorio(self):
         """Genera un OrcoTanque o un DuendeAsesino al azar (herencia)."""
-        tipo = random.choice([OrcoTanque, DuendeAsesino])
+        tipo = random.choice([OrcoTanque, DuendeAsesino, Troll])
         if tipo is OrcoTanque:
             nombre = random.choice(["Orco Gruñón", "Orco Bruto", "Gornak el Tanque"])
-        else:
+        elif tipo is DuendeAsesino:
             nombre = random.choice(["Duende Sombrío", "Pícaro Veloz", "Sombra Errante"])
+        else:
+            nombre = random.choice(["Troll de la Montaña", "Gigante de Hielo", "Dragón de Fuego"])
         return tipo(nombre)
 
     def _bloquear_botones(self):
