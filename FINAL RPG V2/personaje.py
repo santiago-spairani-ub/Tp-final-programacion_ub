@@ -39,6 +39,9 @@ class Personaje:
     def obtener_mejoras_arma(self):
         return self._mejoras_arma
 
+    def obtener_armadura(self):
+        return self._armadura_equipada
+
     def agregar_pocion(self, cantidad=1):
         """Agrega pociones al inventario del personaje."""
         if self._pociones >= 3:
@@ -66,6 +69,17 @@ class Personaje:
         self._mejoras_arma += 1
         self._arma_equipada.mejorar(3)
         self._arma_equipada.mejorar(3)
+        return True
+
+    def reparar_armadura(self):
+        if self._armadura_equipada is None:
+            return False
+        if self._monedas < 10:
+            return False
+        if self._armadura_equipada.esta_completa():
+            return False
+        self._monedas -= 10
+        self._armadura_equipada.reparar()
         return True
 
     # ----------------- MÉTODOS MÁGICOS -----------------

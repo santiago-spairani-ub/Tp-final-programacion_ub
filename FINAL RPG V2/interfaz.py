@@ -45,18 +45,69 @@ class RpgApp:
         self.heroe = Personaje(
             "Arturo",
             120,
-            Arma("Espada Larga", 10, 20),
-            Armadura("Cota de Malla", 3),
+            Arma("Espada Larga", 200, 300),
+            Armadura("Cota de Malla", 100),
         )
         self.monstruo = self._crear_enemigo_aleatorio()
 
         # Estado de la partida
-        self.hordas_superadas = 0
+        self.hordas_superadas = 9
         self.juego_terminado = False
         self.animando = False  # evita clicks mientras se anima un turno
         self.tienda_abierta = False
 
-        # ---------- Construir la interfaz ----------
+        # ---------- Introducción inicial ----------
+        self.ventana.withdraw()
+        #self._mostrar_intro_historia()
+
+    def _mostrar_intro_historia(self):
+        """Muestra una ventana inicial con la historia del personaje."""
+        ventana_intro = tk.Toplevel(self.ventana)
+        ventana_intro.title("Prólogo")
+        ventana_intro.geometry("460x280")
+        ventana_intro.configure(bg="#2b2b2b")
+        ventana_intro.transient(self.ventana)
+        ventana_intro.grab_set()
+        ventana_intro.protocol(
+            "WM_DELETE_WINDOW",
+            lambda: [ventana_intro.destroy(), self.ventana.destroy()],
+        )
+
+        tk.Label(
+            ventana_intro,
+            text="🏛️ Arena de los Muertos",
+            font=("Arial", 18, "bold"),
+            fg="#ffd54f",
+            bg="#2b2b2b",
+        ).pack(pady=(18, 8))
+
+        tk.Label(
+            ventana_intro,
+            text=(
+                "Eres Arturo, un gladiador condenado a combatir en una arena de duelo.\n"
+                "Cada ronda te enfrenta a un monstruo terrible, y solo la victoria continua "
+                "te acercará a la libertad.\n\n"
+                "Si superas 10 rondas, la puerta de la arena se abrirá para ti."
+            ),
+            font=("Arial", 11),
+            fg="white",
+            bg="#2b2b2b",
+            justify="center",
+            wraplength=420,
+        ).pack(pady=8)
+
+        tk.Button(
+            ventana_intro,
+            text="⚔️ Comenzar la aventura",
+            font=("Arial", 11, "bold"),
+            bg="#00adb5",
+            fg="white",
+            command=lambda: self._iniciar_juego_desde_intro(ventana_intro),
+        ).pack(pady=14)
+
+    def _iniciar_juego_desde_intro(self, ventana_intro):
+        ventana_intro.destroy()
+        self.ventana.deiconify()
         self._construir_interfaz()
         self.actualizar_graficos()
         self.log_escribir(f"⚔️ ¡Comienza la batalla contra {self.monstruo.nombre}!")
@@ -339,7 +390,7 @@ class RpgApp:
         self._fin_de_turno()
 
     def victoria_contra_enemigo(self):
-        """El enemigo cae: aparece una nueva horda (Desafío Final)."""
+        """El enemigo cae: aparece una nueva horda o termina la partida al llegar a la ronda 10."""
         self.hordas_superadas += 1
         self.log_escribir(f"💀 {self.monstruo.nombre} ha sido derrotado!")
 
@@ -354,6 +405,9 @@ class RpgApp:
             )
 
         self.actualizar_graficos()
+        if self.hordas_superadas > 10:
+            self._mostrar_victoria_final()
+            return
         self._mostrar_menu_tienda()
 
     def _mostrar_menu_tienda(self):
@@ -362,13 +416,14 @@ class RpgApp:
         self.log_escribir("🛒 Elige una mejora antes de continuar:")
 
         opciones = [
-            "Comprar poción (10 monedas)",
-            "Mejorar arma (15/30/60 monedas)",
+            "Comprar poción ($10)",
+            "Mejorar arma ($15/$30/$60)",
+            "Reparar armadura ($10)",
             "No comprar"
         ]
         ventana_tienda = tk.Toplevel(self.ventana)
         ventana_tienda.title("Tienda")
-        ventana_tienda.geometry("420x280")
+        ventana_tienda.geometry("420x320")
         ventana_tienda.configure(bg="#2f2f2f")
         ventana_tienda.transient(self.ventana)
         ventana_tienda.grab_set()
@@ -407,6 +462,8 @@ class RpgApp:
                 self._comprar_pocion_desde_tienda()
             elif opcion == 1:
                 self._mejorar_arma_desde_tienda()
+            elif opcion == 2:
+                self._reparar_armadura_desde_tienda()
             else:
                 self._continuar_despues_de_tienda()
 
@@ -414,7 +471,7 @@ class RpgApp:
         boton_pocion = tk.Button(
             ventana_tienda,
             text=opciones[0],
-            width=28,
+            width=35,
             command=lambda: cerrar_con(0),
             bg="#4caf50",
             fg="white",
@@ -424,11 +481,11 @@ class RpgApp:
 
         mejora_actual = 15 * (2 ** self.heroe.obtener_mejoras_arma())
         puede_mejorar_arma = self.heroe.obtener_mejoras_arma() < 3 and self.heroe.obtener_monedas() >= mejora_actual
-        texto_mejora = f"Mejorar arma (Mejora {self.heroe.obtener_mejoras_arma() + 1}: {mejora_actual} monedas)"
+        texto_mejora = f"Mejorar arma (Mejora {self.heroe.obtener_mejoras_arma() + 1}: ${mejora_actual})"
         boton_mejora = tk.Button(
             ventana_tienda,
             text=texto_mejora,
-            width=28,
+            width=35,
             command=lambda: cerrar_con(1),
             bg="#00adb5",
             fg="white",
@@ -436,14 +493,96 @@ class RpgApp:
         )
         boton_mejora.pack(pady=4)
 
-        tk.Button(
+        armadura = self.heroe.obtener_armadura()
+        estado_armadura = "Sin armadura"
+        if armadura is not None:
+            estado_armadura = (
+                f"Estado: {armadura.obtener_resistencia_actual()}/"
+                f"{armadura.obtener_resistencia_maxima()}"
+            )
+        puede_reparar_armadura = (
+            armadura is not None
+            and self.heroe.obtener_monedas() >= 10
+            and not armadura.esta_completa()
+        )
+        texto_reparar = f"Reparar armadura ($10) - {estado_armadura}"
+        boton_reparar = tk.Button(
             ventana_tienda,
-            text=opciones[2],
-            width=28,
+            text=texto_reparar,
+            width=35,
             command=lambda: cerrar_con(2),
             bg="#ff9800",
             fg="white",
+            state="normal" if puede_reparar_armadura else "disabled"
+        )
+        boton_reparar.pack(pady=4)
+
+        tk.Button(
+            ventana_tienda,
+            text=opciones[3],
+            width=35,
+            command=lambda: cerrar_con(3),
+            bg="#ff9800",
+            fg="white",
         ).pack(pady=4)
+
+    def _mostrar_victoria_final(self):
+        self.juego_terminado = True
+        self.tienda_abierta = False
+        self._bloquear_botones()
+        self.btn_reintentar.config(state="normal")
+        self.log_escribir("🏆 ¡Victoria total! Has sobrevivido a las 10 rondas.")
+        self.log_escribir("🎉 ¡Felicidades, eres digno de tu libertad!")
+
+        ventana_victoria = tk.Toplevel(self.ventana)
+        ventana_victoria.title("¡Victoria!")
+        ventana_victoria.geometry("360x240")
+        ventana_victoria.configure(bg="#1f2d3d")
+        ventana_victoria.transient(self.ventana)
+        ventana_victoria.grab_set()
+
+        tk.Label(
+            ventana_victoria,
+            text="🏆",
+            font=("Arial", 48),
+            bg="#1f2d3d",
+            fg="#ffd54f",
+        ).pack(pady=(16, 6))
+        tk.Label(
+            ventana_victoria,
+            text="¡Victoria!",
+            font=("Arial", 18, "bold"),
+            fg="white",
+            bg="#1f2d3d",
+        ).pack()
+        tk.Label(
+            ventana_victoria,
+            text="Superaste la ronda 10\n¡Has ganado el juego!",
+            font=("Arial", 12),
+            fg="#e0f7fa",
+            bg="#1f2d3d",
+            justify="center",
+        ).pack(pady=10)
+
+        contenedor_botones = tk.Frame(ventana_victoria, bg="#1f2d3d")
+        contenedor_botones.pack(pady=12)
+
+        tk.Button(
+            contenedor_botones,
+            text="🔁 Reintentar",
+            font=("Arial", 11, "bold"),
+            bg="#4caf50",
+            fg="white",
+            command=lambda: [ventana_victoria.destroy(), self.reiniciar_partida()],
+        ).pack(side="left", padx=8)
+        tk.Button(
+            contenedor_botones,
+            text="✖ Cerrar",
+            font=("Arial", 11, "bold"),
+            bg="#ff5252",
+            fg="white",
+            command=lambda: [ventana_victoria.destroy(), self.ventana.destroy()],
+        ).pack(side="left", padx=8)
 
     def _comprar_pocion_desde_tienda(self):
         if self.heroe.comprar_pocion():
@@ -458,6 +597,14 @@ class RpgApp:
             self.log_escribir(f"⚔️ Mejoraste tu arma. Ahora tiene +{self.heroe.obtener_mejoras_arma()*3} daño total.")
         else:
             self.log_escribir("⚠️ No puedes mejorar tu arma en este momento.")
+        self.actualizar_graficos()
+        self._continuar_despues_de_tienda()
+
+    def _reparar_armadura_desde_tienda(self):
+        if self.heroe.reparar_armadura():
+            self.log_escribir("🛡️ Reparaste por completo tu armadura.")
+        else:
+            self.log_escribir("⚠️ No puedes reparar la armadura en este momento.")
         self.actualizar_graficos()
         self._continuar_despues_de_tienda()
 
